@@ -147,8 +147,6 @@ export const CreateMemoModal = ({
   const titleRef = useRef(title);
   const tagsTextRef = useRef(tagsText);
   const targetNotebookIdRef = useRef(targetNotebookId);
-  const onQueuedRef = useRef(onQueued);
-  const updateMutationRef = useRef(updateMutation);
   const onDismissRef = useRef(onDismiss);
   const importingSharedImagesRef = useRef(importingSharedImages);
   const userEditedSinceOpenRef = useRef(false);
@@ -158,11 +156,8 @@ export const CreateMemoModal = ({
   tagsTextRef.current = tagsText;
   targetNotebookIdRef.current = targetNotebookId;
   imageOperationRef.current = imageOperation;
-  onQueuedRef.current = onQueued;
-  updateMutationRef.current = updateMutation;
   onDismissRef.current = onDismiss;
   importingSharedImagesRef.current = importingSharedImages;
-  const stableOnQueued = useCallback(() => onQueuedRef.current(), []);
 
   const { aiPromptsJson, cancelSelectionAi, requestSelectionAi } = useMobileSelectionAi({
     client,
@@ -317,7 +312,7 @@ export const CreateMemoModal = ({
     isWebClipDraft,
     materializedMemoRef,
     materializedSavePromiseRef,
-    onQueued: stableOnQueued,
+    onQueued,
     queryClient,
     savingMaterializedRef,
     setAutosaveGeneration,
@@ -330,8 +325,8 @@ export const CreateMemoModal = ({
     tagsTextRef,
     targetNotebookIdRef,
     titleRef,
-    updateMutation: updateMutationRef.current,
-  }, options), [dataScope, draftWriteBarrier, isWebClipDraft, queryClient, stableOnQueued, syncQueueScope]);
+    updateMutation,
+  }, options), [dataScope, draftWriteBarrier, isWebClipDraft, onQueued, queryClient, syncQueueScope, updateMutation]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -377,7 +372,7 @@ export const CreateMemoModal = ({
       dirtyRef.current = false;
       setDirty(false);
       setMaterializedSaveError(null);
-      void stableOnQueued();
+      void onQueued();
       onCreated(memo);
     },
     onError: () => {
@@ -420,7 +415,7 @@ export const CreateMemoModal = ({
       // Flush any latest edits into the pending local memo and try syncing it
       // through the single outbox loop first so we never create a server duplicate.
       await saveMaterializedMemo({ localOnly: true });
-      await stableOnQueued();
+      await onQueued();
       const afterSync = await resolveLocalMemo(dataScope, existing.id);
       if (afterSync && !afterSync.id.startsWith("local:")) {
         materializedMemoRef.current = afterSync;
@@ -466,7 +461,7 @@ export const CreateMemoModal = ({
       queryClient.invalidateQueries({ queryKey: ["mobile", "memos"] }),
     ]);
     return response.memo;
-  }, [client, dataScope, flushEditor, isWebClipDraft, queryClient, saveMaterializedMemo, stableOnQueued, syncQueueScope]);
+  }, [client, dataScope, flushEditor, isWebClipDraft, onQueued, queryClient, saveMaterializedMemo, syncQueueScope]);
 
   const persistUploadedResources = async (
     entries: Array<{ fallbackFilename: string; resource: UploadedEditorResource }>,
